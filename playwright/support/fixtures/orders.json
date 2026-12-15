@@ -1,0 +1,44 @@
+{
+    "aprovado": {
+      "number": "VLO-EYECJI",
+      "status": "APROVADO",
+      "color": "Midnight Black",
+      "wheels": "sport Wheels",
+      "customer": {
+        "name": "Marcela Fortunato",
+        "email": "marcela@velo.com.br",
+        "document": "000.000.141-41",
+        "phone": "(11) 99999-9999"
+      },
+      "payment": "À Vista",
+      "total_price": "52500"
+    },
+    "reprovado": {
+      "number": "VLO-LEUSXD",
+      "status": "REPROVADO",
+      "color": "Glacier Blue",
+      "wheels": "aero Wheels",
+      "customer": {
+        "name": "Steve Jobs",
+        "email": "jobs@apple.com",
+        "document": "662.935.690-08",
+        "phone": "(11) 99999-9999"
+      },
+      "payment": "À Vista",
+      "total_price": "40000"
+    },
+    "em_analise": {
+      "number": "VLO-TD0A52",
+      "status": "EM_ANALISE",
+      "color": "Lunar White",
+      "wheels": "aero Wheels",
+      "customer": {
+        "name": "Martina Ferrari",
+        "email": "martina@ferrari.com",
+        "document": "615.208.930-19",
+        "phone": "(11) 99999-9999"
+      },
+      "payment": "À Vista",
+      "total_price": "40000"
+    }
+  }
