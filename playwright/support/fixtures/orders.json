@@ -1,12 +1,12 @@
 {
     "aprovado": {
-      "number": "VLO-EYECJI",
+      "number": "VLO-02AMYE", 
       "status": "APROVADO",
       "color": "Midnight Black",
       "wheels": "sport Wheels",
       "customer": {
-        "name": "Marcela Fortunato",
-        "email": "marcela@velo.com.br",
+        "name": "Edson Fortunato",
+        "email": "edson@velo.dev",
         "document": "000.000.141-41",
         "phone": "(11) 99999-9999"
       },
@@ -41,4 +41,4 @@
       "payment": "À Vista",
       "total_price": "40000"
     }
-  }
+  } 
