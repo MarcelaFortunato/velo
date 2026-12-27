@@ -4,7 +4,7 @@ import { Kysely, PostgresDialect } from 'kysely'
 import { Database } from './schema'
 
 const connectionString =
-  process.env.DATABASE_URL_TEST ?? process.env.DATABASE_URL
+  process.env.DATABASE_URL_TEST || process.env.DATABASE_URL
 
 const isSupabasePooler = connectionString?.includes('pooler.supabase.com')
 

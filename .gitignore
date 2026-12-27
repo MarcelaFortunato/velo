@@ -32,3 +32,6 @@ dist-ssr
 
 .vercel
 .env*
+!.env.example
+supabase/.temp
+docs/db-password.txt

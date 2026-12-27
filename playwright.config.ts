@@ -38,7 +38,9 @@ export default defineConfig({
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
     ['html'],
-    ['@testdino/playwright', { token: process.env.TESTDINO_TOKEN }],
+    ...(process.env.TESTDINO_TOKEN
+      ? [['@testdino/playwright', { token: process.env.TESTDINO_TOKEN }] as [string, Record<string, unknown>]]
+      : []),
   ],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
@@ -95,10 +97,12 @@ export default defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'yarn dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-  },
+  /* Run your local dev server before starting the tests (only when BASE_URL is not provided) */
+  webServer: process.env.BASE_URL
+    ? undefined
+    : {
+        command: 'yarn dev',
+        url: 'http://localhost:5173',
+        reuseExistingServer: !process.env.CI,
+      },
 });
