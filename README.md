@@ -1,6 +1,8 @@
-# Velô Sprint - Configurador de Veículo Elétrico
+# Velô Sprint — Desafio Final
 
-Aplicação web em React para configuração e compra do veículo elétrico **Velô Sprint**.
+> **Especialização em Automação de Testes com Apoio da IA — Ambiente de Preview com Banco Isolado**
+
+Aplicação web em React para configuração e compra do veículo elétrico **Velô Sprint**, estruturada com pipeline de Continuous Deployment (GitHub Actions + Vercel) e isolamento completo de bancos de dados e Edge Functions no Supabase entre **Preview/E2E** e **Produção**.
 
 ## Sobre o Projeto
 
