@@ -135,10 +135,10 @@ jobs:
           name: playwright-report
           path: playwright-report
 
-      # 8. Publicar report JSON do TestDino
-      - name: Publish Testdino Report
-        if: ${{ !cancelled() }}
-        run: yarn @testdino/playwright upload ./playwright-report --token=${{ secrets.TESTDINO_TOKEN }}    
+      # # 8. Publicar report JSON do TestDino
+      # - name: Publish Testdino Report
+      #   if: ${{ !cancelled() }}
+      #   run: yarn @testdino/playwright upload ./playwright-report --token=${{ secrets.TESTDINO_TOKEN }}    
 
   promote:
     name: Promote to Production
