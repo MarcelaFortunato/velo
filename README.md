@@ -51,31 +51,45 @@ Acesse: `http://localhost:5173`
 
 ### 2. Variáveis de Ambiente
 
-Crie o arquivo `.env` na raiz do projeto:
+Copie o arquivo `.env.example` para `.env` na raiz do projeto (nunca faça commit do `.env`):
 
 ```env
 VITE_SUPABASE_PROJECT_ID="seu_project_id"
-VITE_SUPABASE_PUBLISHABLE_KEY="sua_chave_anon_publica"
+VITE_SUPABASE_PUBLISHABLE_KEY="sua_chave_publishable"
 VITE_SUPABASE_URL="https://seu_project_id.supabase.co"
+DATABASE_URL_TEST="postgresql://postgres.seu_project_id:sua_senha@aws-0-us-west-2.pooler.supabase.com:5432/postgres"
 ```
 
-> Encontre essas informações em: **Project Settings → API**
+> Encontre essas informações em: **Project Settings → API** e **Connect → Session Pooler**
 
-### 3. Deploy (banco + functions)
+### 3. Ambientes Isolados (Preview vs Produção)
+
+O projeto utiliza **dois projetos Supabase distintos** sincronizados pelas mesmas migrações (`supabase/migrations`) e Edge Functions (`supabase/functions`):
+
+| Ambiente | Projeto Supabase | Project Ref | Uso |
+|----------|------------------|-------------|-----|
+| **Production** | `Velô` | `xqoydnjlxkgqyexiyhzm` | Produção na Vercel (`--environment=production`) |
+| **Preview / E2E** | `velo-sprint-preview` | `ulracqwlvjgtptzuymqt` | Deploys de Preview na Vercel e testes E2E Playwright |
+
+Como variáveis `VITE_*` são embutidas estaticamente no bundle JavaScript em tempo de build pelo Vite:
+1. O job `build-and-deploy` executa `vercel pull --environment=preview` + `vercel build` + `vercel deploy --prebuilt --target=preview`.
+2. O job `e2e-tests` roda o Playwright contra a URL de Preview e o banco de Preview (`DATABASE_URL_TEST`), sem tocar no banco de produção.
+3. Após aprovação nos testes E2E (em push na `main`), o job `promote` executa `vercel pull --environment=production` + `vercel build --prod` + `vercel deploy --prebuilt --prod` no mesmo commit validado, garantindo que o bundle em produção aponte para o Supabase de produção (já que `vercel promote` apenas re-apontaria o domínio para o bundle pré-compilado com as variáveis de preview).
+
+### 4. Deploy do Supabase (banco + functions)
 
 ```bash
-# Instalar CLI
-yarn add supabase -D
- 
-# Login e vincular projeto
-yarn supabase login
-yarn supabase link --project-ref xqoydnjlxkgqyexiyhzm
+# Verificar projetos disponíveis e qual está vinculado
+yarn supabase projects list
 
-# Aplicar migrações (cria tabelas e RLS)
+# Vincular projeto alvo (sempre conferir o --project-ref antes de db push / functions deploy!)
+yarn supabase link --project-ref <project_ref>
+
+# Aplicar migrações (cria tabelas e policies de RLS)
 yarn supabase db push
 
 # Deploy das Edge Functions
-yarn supabase functions deploy
+yarn supabase functions deploy credit-analysis --project-ref <project_ref>
 ```
 
 Pronto! O banco e as functions estarão configurados.

@@ -1,5 +1,4 @@
-# Workflow de Integração Contínua focado em execução de testes unitários
-# Estrutura preparada para expansão futura (novos jobs, stages, etc.)
+# Pipeline de Continuous Deployment com isolamento de ambientes (Preview vs Produção)
 
 name: Continuous Deployment
 
@@ -7,15 +6,17 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
 
 env:
-  # Versão do Node utilizada em todo o workflow
   NODE_VERSION: '24'
   VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
   VERCEL_SCOPE: marcela-fortunato
-  TESTDINO_TOKEN:  ${{ secrets.TESTDINO_TOKEN }}
+  TESTDINO_TOKEN: ${{ secrets.TESTDINO_TOKEN }}
 
 jobs:
   unit-tests:
@@ -23,28 +24,23 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Faz checkout do código do repositório
       - name: Checkout repository
         uses: actions/checkout@v6.1.0
 
-      # 2. Configura o ambiente Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # 3. Habilita o Corepack para gerenciamento do Yarn
       - name: Enable Corepack
         run: corepack enable
 
-      # 4. Instala as dependências do projeto
       - name: Install dependencies
         run: yarn install
 
-      # 5. Executa os testes unitários com Vitest
       - name: Run unit tests
-        run: yarn test
-  
+        run: yarn test --run
+
   build-and-deploy:
     name: Build & Deploy Vercel Preview
     needs: [unit-tests]
@@ -53,37 +49,33 @@ jobs:
       deployment-url: ${{ steps.deploy.outputs.deployment-url }}
 
     steps:
-      # 1. Faz checkout do código do repositório
       - name: Checkout repository
         uses: actions/checkout@v6.1.0
 
-      # 2. Configura o ambiente Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # 3. Habilita o Corepack para gerenciamento do Yarn
       - name: Enable Corepack
         run: corepack enable
 
-      # 4. Instala as dependências do projeto
       - name: Install dependencies
         run: yarn install
 
-      # 5. Obter as configurações do vercel
-      - name: Pull Vercel Config
+      # Baixa as variáveis do ambiente Preview (VITE_SUPABASE_* apontando para o Supabase de Preview)
+      - name: Pull Vercel Config (Preview)
         run: |
           yarn vercel pull --yes \
           --environment=preview \
           --token=$VERCEL_TOKEN \
           --scope=$VERCEL_SCOPE
-      
-      # 6. Build para o Vercel
-      - name: Build Vercel
+
+      # Gera o bundle estático com as variáveis VITE_SUPABASE_* do Supabase de Preview
+      - name: Build Vercel (Preview)
         run: yarn vercel build --token=$VERCEL_TOKEN
 
-      # 7. Deploy preview no vercel
+      # Faz deploy do bundle prebuilt no ambiente de Preview
       - name: Deploy preview
         id: deploy
         run: |
@@ -99,35 +91,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Faz checkout do código do repositório
       - name: Checkout repository
         uses: actions/checkout@v6.1.0
 
-      # 2. Configura o ambiente Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # 3. Habilita o Corepack para gerenciamento do Yarn
       - name: Enable Corepack
         run: corepack enable
 
-      # 4. Instala as dependências do projeto
       - name: Install dependencies
         run: yarn install
 
-      # 5. Instalação do Chromium
-      - name: Install Plawright Browser
+      - name: Install Playwright Browser
         run: yarn playwright install --with-deps chromium
 
-      # 6. Execução dos Testes de Regressão
+      # Baixa as variáveis de Preview (incluindo DATABASE_URL_TEST do banco de Preview) sem precisar commitar .env
+      - name: Pull Preview Environment Variables
+        env:
+          GH_DATABASE_URL_TEST: ${{ secrets.DATABASE_URL_TEST }}
+        run: |
+          yarn vercel pull --yes \
+          --environment=preview \
+          --token=$VERCEL_TOKEN \
+          --scope=$VERCEL_SCOPE
+          cp .vercel/.env.preview.local .env
+          if [ -n "$GH_DATABASE_URL_TEST" ]; then
+            echo "DATABASE_URL_TEST=$GH_DATABASE_URL_TEST" >> "$GITHUB_ENV"
+          fi
+
       - name: Run E2E Regression Tests
         run: yarn playwright test
         env:
           BASE_URL: ${{ needs.build-and-deploy.outputs.deployment-url }}
 
-      # 7. Relatório de Testes Automatizados
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
@@ -135,19 +134,42 @@ jobs:
           name: playwright-report
           path: playwright-report
 
-      # # 8. Publicar report JSON do TestDino
-      # - name: Publish Testdino Report
-      #   if: ${{ !cancelled() }}
-      #   run: yarn @testdino/playwright upload ./playwright-report --token=${{ secrets.TESTDINO_TOKEN }}    
-
   promote:
     name: Promote to Production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build-and-deploy, e2e-tests]
     runs-on: ubuntu-latest
 
     steps:
-      - name: Vercel promote
+      - name: Checkout repository
+        uses: actions/checkout@v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      # Como variáveis VITE_* são embutidas em tempo de build e `vercel promote` apenas
+      # re-aponta o domínio para um artefato já compilado (que teria o banco de Preview),
+      # geramos o build de Produção do mesmo commit validado com as variáveis de Production.
+      - name: Pull Vercel Config (Production)
         run: |
-          npx vercel@latest promote ${{ needs.build-and-deploy.outputs.deployment-url }} \
+          yarn vercel pull --yes \
+          --environment=production \
           --token=$VERCEL_TOKEN \
-          --yes
+          --scope=$VERCEL_SCOPE
+
+      - name: Build Vercel (Production)
+        run: yarn vercel build --prod --token=$VERCEL_TOKEN
+
+      - name: Deploy to Production
+        run: |
+          yarn vercel deploy --prebuilt --prod \
+          --token=$VERCEL_TOKEN \
+          --scope=$VERCEL_SCOPE
